@@ -1,8 +1,11 @@
 // The GitHub Action: fetch the user's contribution calendar, build the city, write the SVG(s).
+// With stats_outputs it also builds the stats district (totals, languages, streaks) as a second SVG.
 // No dependencies: inputs come in as INPUT_* environment variables, Node's own fetch talks to GitHub.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { renderCity } from '../src/render.mjs';
+import { renderDistrict } from '../src/district.mjs';
+import { fetchStats } from '../src/stats.mjs';
 
 const input = (name) => (process.env[`INPUT_${name.toUpperCase()}`] || '').trim();
 const fail = (msg) => {
@@ -12,10 +15,13 @@ const fail = (msg) => {
 
 const login = input('github_user_name');
 const token = input('github_token');
-const outputs = input('outputs')
-  .split('\n')
-  .map((s) => s.trim())
-  .filter(Boolean);
+const paths = (name) =>
+  input(name)
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+const outputs = paths('outputs');
+const statsOutputs = paths('stats_outputs');
 if (!login) fail('github_user_name is required');
 if (!token) fail('github_token is required (the default ${{ github.token }} is fine)');
 if (!outputs.length) outputs.push('dist/city.svg');
@@ -49,4 +55,14 @@ for (const path of outputs) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, svg);
   console.log(`Built ${path} (${(svg.length / 1024).toFixed(1)} KB) from ${calendar.totalContributions} contributions`);
+}
+
+if (statsOutputs.length) {
+  const stats = await fetchStats(login, token).catch((e) => fail(e.message));
+  const district = renderDistrict(stats, { theme });
+  for (const path of statsOutputs) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, district);
+    console.log(`Built ${path} (${(district.length / 1024).toFixed(1)} KB) from ${stats.days.length} days and ${stats.languages.length} languages`);
+  }
 }
