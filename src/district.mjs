@@ -49,6 +49,17 @@ const FLAME = [
 const sprite = (x, y, rows, colors) =>
   rows.map((row, r) => [...row].map((c, i) => (colors[c] ? rect(x + i, y + r, 1, 1, colors[c]) : '')).join('')).join('');
 
+// Lettering that floats on the sky rather than on a wall: each piece remembers its box, so the
+// snow can be kept from falling across it.
+let boxes = [];
+const label = (x, y, str, fill, opts = {}) => {
+  const { scale = 1, align = 'start' } = opts;
+  const w = textWidth(str, scale);
+  const left = align === 'end' ? x - w : align === 'middle' ? x - Math.round(w / 2) : x;
+  boxes.push([left - 2, y - 2, w + 4, 5 * scale + 4]);
+  return text(x, y, str, fill, opts);
+};
+
 // ------------------------------------------------------------------ the three landmarks
 
 /** The billboard: who this is, and the totals. */
@@ -106,10 +117,10 @@ function billboard(add, stats, sum, snow) {
 /** The language tower: a storey per share, biggest on top, each lit in its own colour. */
 function tower(add, stats, snow) {
   const [x, w, top] = [178, 36, 38];
-  add(text(x, 16, 'TOP LANGUAGES', INK.dim));
+  add(label(x, 16, 'TOP LANGUAGES', INK.dim));
   const total = stats.languages.reduce((a, l) => a + l.size, 0);
   if (!total) {
-    add(rect(x, GROUND - 20, w, 20, '#2a2350') + text(x + w + 8, GROUND - 14, 'NO CODE YET', INK.soft));
+    add(rect(x, GROUND - 20, w, 20, '#2a2350') + label(x + w + 8, GROUND - 14, 'NO CODE YET', INK.soft));
     return [x - 2, 10, 116, GROUND - 10];
   }
   const shown = stats.languages.slice(0, 4).map((l) => ({ ...l }));
@@ -151,8 +162,8 @@ function tower(add, stats, snow) {
     const name = l.lang.name.length > 11 ? l.lang.name.slice(0, 10) + '.' : l.lang.name;
     const pct = l.pct < 1 ? '<1%' : `${Math.round(l.pct)}%`;
     add(rect(x + w, l.mid + 2, 3, 1, l.lit) + (l.y !== l.mid ? rect(x + w + 3, Math.min(l.y, l.mid) + 2, 1, Math.abs(l.y - l.mid) + 1, l.lit) : '') + rect(x + w + 3, l.y + 2, 3, 1, l.lit));
-    add(text(x + w + 8, l.y, name, INK.bright));
-    add(text(x + w + 8 + textWidth(name) + 4, l.y, pct, l.lit));
+    add(label(x + w + 8, l.y, name, INK.bright));
+    add(label(x + w + 8 + textWidth(name) + 4, l.y, pct, l.lit));
   }
   return [x - 2, 10, 116, GROUND - 10];
 }
@@ -161,20 +172,21 @@ function tower(add, stats, snow) {
 function streak(add, stats, sum, today, snow) {
   const [lx, rx] = [304, 372];
   const alive = sum.current > 0;
-  add(text(lx, 16, 'CURRENT STREAK', INK.dim) + text(rx, 16, 'LONGEST STREAK', INK.dim));
+  add(label(lx, 16, 'CURRENT STREAK', INK.dim) + label(rx, 16, 'LONGEST STREAK', INK.dim));
   // the flame: burning while the streak is, cold embers when it isn't
+  boxes.push([lx - 2, 24, 11, 14]);
   if (alive) {
     const colors = { o: '#ff8a3a', y: '#ffd24a', w: '#fff2c0' };
     add(`<g class="fa">${sprite(lx, 26, FLAME[0], colors)}</g><g class="fb">${sprite(lx, 26, FLAME[1], colors)}</g>`);
   } else add(sprite(lx, 26, FLAME[0], { o: '#3a3568', y: '#2a2654', w: '#2a2654' }));
   const big = (x, n, fill) => {
     const s = num(n);
-    add(text(x, 25, s, fill, { scale: 3 }));
-    add(text(x + textWidth(s, 3) + 4, 35, n === 1 ? 'DAY' : 'DAYS', INK.soft));
+    add(label(x, 25, s, fill, { scale: 3 }));
+    add(label(x + textWidth(s, 3) + 4, 35, n === 1 ? 'DAY' : 'DAYS', INK.soft));
   };
   big(lx + 11, sum.current, alive ? INK.gold : INK.dim);
   big(rx, sum.longest.length, INK.ice);
-  if (sum.longest.length) add(text(432, 46, span(sum.longest.start, sum.longest.end, today), INK.dim, { align: 'end' }));
+  if (sum.longest.length) add(label(432, 46, span(sum.longest.start, sum.longest.end, today), INK.dim, { align: 'end' }));
 
   // the block: a column per week, a row per weekday, oldest on the left
   const weeks = 18;
@@ -207,7 +219,7 @@ function streak(add, stats, sum, today, snow) {
   out.push(rect(bx + 8, top - 6, 7, 5, '#3a3060'), rect(bx + 8, top - 6, 7, 1, '#4a4080'), rect(bx + 9, top - 1, 1, 1, '#2a2350'), rect(bx + 13, top - 1, 1, 1, '#2a2350'));
   if (snow) out.push(rect(bx, top - 1, bw, 2, '#e8eefc'), rect(bx + 8, top - 7, 7, 1, '#e8eefc'), rect(bx + 40, top + 1, 2, 1, '#e8eefc'));
   add(out.join(''));
-  add(text(bx + bw, top - 9, `LAST ${weeks} WEEKS`, INK.dim, { align: 'end' }));
+  add(label(bx + bw, top - 9, `LAST ${weeks} WEEKS`, INK.dim, { align: 'end' }));
   return [lx - 2, 10, W - lx, GROUND - 10];
 }
 
@@ -223,6 +235,7 @@ export function renderDistrict(stats, { date = new Date(), theme = 'auto' } = {}
   const sum = summarize(stats.days, today);
   const back = [];
   const front = [];
+  boxes = [];
 
   // the landmarks first, to learn where the sky has to stay quiet behind the lettering
   const quiet = [
@@ -261,7 +274,7 @@ export function renderDistrict(stats, { date = new Date(), theme = 'auto' } = {}
   street.push(`<g class="car c1">${rect(0, GROUND + 3, 6, 2, '#5a4a8a')}${rect(6, GROUND + 3, 1, 1, '#fff2c0')}${rect(-1, GROUND + 4, 1, 1, '#ff5a5a')}</g>`);
   street.push(`<g class="car c2">${rect(0, GROUND + 9, 6, 2, '#3a5a8a')}${rect(-1, GROUND + 9, 1, 1, '#fff2c0')}${rect(6, GROUND + 10, 1, 1, '#ff5a5a')}</g>`);
 
-  // snow falls behind the landmarks, so it never crosses the lettering
+  // snow falls behind the landmarks, and is clipped away from the lettering on the sky
   const snow = [];
   if (season.snow)
     for (let i = 0; i < 70; i++) {
@@ -297,11 +310,11 @@ export function renderDistrict(stats, { date = new Date(), theme = 'auto' } = {}
   );
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" shape-rendering="crispEdges" role="img" aria-label="${label}">
 <title>${label}</title>
-<defs>${dithers}</defs>
+<defs>${dithers}<clipPath id="air"><path clip-rule="evenodd" d="M0 0h${W}v${H}h${-W}z${boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}"/></clipPath></defs>
 <style>${style}</style>
 ${back.join('\n')}
 ${street.join('\n')}
-${snow.join('\n')}
+<g clip-path="url(#air)">${snow.join('\n')}</g>
 ${front.join('\n')}
 </svg>`;
 }
