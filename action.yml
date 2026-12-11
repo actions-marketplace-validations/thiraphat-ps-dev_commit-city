@@ -14,6 +14,9 @@ inputs:
   outputs:
     description: Where to write the SVG, one path per line.
     default: dist/city.svg
+  stats_outputs:
+    description: Where to write the stats district (totals, top languages, streaks) as a second SVG, one path per line. Leave empty to skip it.
+    default: ''
   theme:
     description: "auto (snow in December, fireworks round New Year), night, snow or newyear"
     default: auto
